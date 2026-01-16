@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>五十四杀 (54 Killers)</title>
+    <title>五十四杀 (54 Killers) - 英雄版</title>
     <style>
         :root {
             --bg-color: #1a1a2e;
@@ -15,811 +15,495 @@
             --card-bg: #fff;
             --accent-atk: #e94560;
             --accent-def: #4a90e2;
+            --accent-skill: #9b59b6;
             --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
 
-        * {
-            box-sizing: border-box;
-            user-select: none;
-        }
+        * { box-sizing: border-box; user-select: none; }
 
         body {
-            margin: 0;
-            padding: 0;
+            margin: 0; padding: 0;
             background-color: var(--bg-color);
             color: #fff;
             font-family: var(--font-main);
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            overflow: hidden;
+            display: flex; flex-direction: column;
+            height: 100vh; overflow: hidden;
         }
 
-        /* Stats Bar Styles */
-        .stats-container {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+        /* 布局 */
+        #game-container {
+            display: flex; flex-direction: column; height: 100%;
+        }
+
+        /* 区域通用 */
+        .area-panel {
             padding: 10px 20px;
             background: var(--panel-bg);
-            border-bottom: 2px solid var(--highlight);
+            border: 1px solid var(--highlight);
+            display: flex; align-items: center;
+            position: relative;
+        }
+
+        /* 头像与护盾区 */
+        .avatar-section {
+            display: flex; flex-direction: column; align-items: center;
+            margin-right: 20px; width: 80px;
+        }
+
+        .avatar-container {
+            position: relative; cursor: help;
         }
 
         .avatar {
-            width: 60px;
-            height: 60px;
-            background: #333;
-            border-radius: 50%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 24px;
-            border: 2px solid #fff;
+            width: 60px; height: 60px;
+            background: #333; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 24px; border: 2px solid #fff;
+            z-index: 2;
         }
+        
+        .hero-name { font-size: 10px; margin-top: 5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
 
-        .resources {
-            flex: 1;
-            margin-left: 20px;
-        }
-
-        .bar-group {
-            margin-bottom: 5px;
-            display: flex;
-            align-items: center;
-        }
-
-        .bar-label {
-            width: 80px;
-            font-size: 14px;
-            font-weight: bold;
-        }
-
-        .bar-track {
-            flex: 1;
-            height: 12px;
-            background: #333;
-            border-radius: 6px;
-            overflow: hidden;
+        .shield-slot {
+            width: 50px; height: 70px;
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 4px;
+            margin-top: 5px;
+            display: flex; justify-content: center; align-items: center;
             position: relative;
-            max-width: 300px;
+            z-index: 1; /* Lower z-index so it doesn't cover button if it grows */
         }
+        
+        .shield-card { transform: scale(0.8); position: absolute; box-shadow: 0 0 5px #f1c40f; border: 2px solid #f1c40f; }
 
-        .bar-fill {
-            height: 100%;
-            transition: width 0.3s ease;
-        }
+        .btn-skill { z-index: 200; position: relative; } /* Ensure button is click-able */
 
+        /* 资源条 */
+        .resources { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+
+        .bar-group { display: flex; align-items: center; }
+        .bar-label { width: 60px; font-size: 12px; font-weight: bold; }
+        .bar-track { flex: 1; height: 10px; background: #333; border-radius: 5px; overflow: hidden; max-width: 200px; }
+        .bar-fill { height: 100%; transition: width 0.3s ease; }
         .hp-fill { background: #e74c3c; }
         .mana-fill { background: #3498db; }
+        .armor-badge { font-size: 12px; background: #f1c40f; color: #000; padding: 1px 5px; border-radius: 3px; margin-left: 10px; }
 
-        .armor-badge {
-            display: inline-block;
-            background: #f1c40f;
-            color: #000;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-weight: bold;
-            font-size: 12px;
-            margin-left: 10px;
-            border: 1px solid #d4ac0d;
+        /* 战场区域 (中间) */
+        #field-area {
+            flex: 1; position: relative;
+            display: flex; flex-direction: column;
+        }
+        
+        #enemy-hand-viz {
+            height: 60px; display: flex; justify-content: center; padding-top: 10px;
         }
 
-        .armor-broken {
-            animation: shake 0.5s;
-            background: #7f8c8d;
-            text-decoration: line-through;
-        }
-
-        /* Areas */
-        #enemy-area {
-            flex: 0 0 auto;
+        #table-area {
+            flex: 1; position: relative;
+            display: flex; justify-content: center; align-items: center;
         }
 
         #battle-log {
-            flex: 1;
-            background: rgba(0,0,0,0.3);
-            margin: 10px;
-            border-radius: 8px;
-            padding: 10px;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 250px; /* Width constraint */
+            height: 100px; /* Reduced height */
+            background: rgba(0,0,0,0.6);
             overflow-y: auto;
-            font-family: monospace;
-            font-size: 14px;
-            border: 1px solid var(--highlight);
+            font-size: 11px; 
+            padding: 5px;
+            border-top-right-radius: 8px;
+            border: 1px solid #444;
+            pointer-events: none; /* Let clicks pass through if needed, but scrolling might be needed */
+        }
+        #battle-log:hover { pointer-events: auto; background: rgba(0,0,0,0.8); }
+
+        /* 浮动文字飘字 */
+        .floating-text {
+            position: absolute;
+            font-weight: bold;
+            font-size: 24px;
+            text-shadow: 2px 2px 2px #000;
+            pointer-events: none;
+            z-index: 2000;
+            animation: floatUp 1s forwards;
         }
 
-        .log-entry { margin-bottom: 4px; }
-        .log-p { color: #4a90e2; }
-        .log-e { color: #e74c3c; }
-        .log-sys { color: #f1c40f; }
-        .log-dmg { color: #e94560; font-weight: bold; }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            50% { transform: translateY(-30px) scale(1.2); opacity: 1; }
+            100% { transform: translateY(-60px) scale(1); opacity: 0; }
+        }
 
+        .float-dmg { color: #fff; -webkit-text-stroke: 1px #e74c3c; }
+        .float-shield { color: #f1c40f; -webkit-text-stroke: 1px #d35400; } 
+        .float-block { color: #bdc3c7; }
+        .float-heal { color: #2ecc71; }
+        .float-crit { color: #e74c3c; font-size: 32px; }
+
+        /* 玩家操作区 */
         #player-area {
-            flex: 0 0 auto;
             background: var(--panel-bg);
-            border-top: 2px solid var(--highlight);
             padding-bottom: 10px;
         }
 
-        /* Cards */
-        .hand-container {
-            display: flex;
-            justify-content: center;
-            height: 140px;
-            align-items: center;
-            margin-top: -10px; /* Overlap slightly */
-            padding: 10px;
-            overflow-x: auto;
+        #selection-preview {
+            text-align: center; font-size: 14px; background: rgba(0,0,0,0.3); padding: 5px; color: #ccc;
+        }
+
+        /* 玩家操作区 Dashboard Layout */
+        #player-dashboard {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 20px;
+            background: var(--panel-bg);
+            border-top: 1px solid #333;
+        }
+        
+        .dash-section { display: flex; align-items: center; gap: 15px; }
+        .dash-left { flex: 1; justify-content: flex-start; }
+        .dash-center { flex: 2; justify-content: center; }
+        .dash-right { flex: 1; justify-content: flex-end; }
+
+        /* Compact Resources for Dashboard */
+        .dash-resources { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+        .dash-resources .bar-track { height: 8px; }
+        .dash-resources .bar-label { font-size: 11px; width: 40px; }
+        
+        /* Modified Controls for Dashboard */
+        .controls { gap: 10px; padding: 0; } 
+        .btn-skill-group { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+        #player-hand {
+            height: 130px; display: flex; justify-content: center; align-items: center;
+            padding: 10px 0; overflow-x: auto;
+            width: 100%; max-width: 1000px; margin: 0 auto; /* constrain width */
+            background: rgba(0,0,0,0.2);
+        }
+
+        .btn-skill-container {
+            margin-top: 5px;
+        }
+
+        /* 按钮与卡牌 */
+        button {
+            padding: 8px 16px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; color: white;
+        }
+        button:disabled { filter: grayscale(1); opacity: 0.5; cursor: not-allowed; }
+        .btn-atk { background: var(--accent-atk); }
+        .btn-def { background: var(--accent-def); }
+        .btn-turn { background: #f39c12; }
+        .btn-skill { background: var(--accent-skill); font-size: 12px; width: 100%; }
+        .btn-skill.passive { background: #555; }
+        .btn-help { 
+            position: absolute; top: 10px; right: 10px; 
+            width: 30px; height: 30px; 
+            border-radius: 50%; background: #fff; color: #000; 
+            z-index: 900;
+            display: flex; justify-content: center; align-items: center; /* Fix centering */
+            padding: 0; line-height: 1; 
         }
 
         .card {
-            width: var(--card-width);
-            height: var(--card-height);
-            background: var(--card-bg);
-            border-radius: 8px;
-            color: #000;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            padding: 5px;
-            margin: 0 -15px; /* Overlap effect */
-            box-shadow: -2px 0 5px rgba(0,0,0,0.3);
-            cursor: pointer;
-            transition: transform 0.2s, margin 0.2s, box-shadow 0.2s;
-            position: relative;
+            width: var(--card-width); height: var(--card-height);
+            background: var(--card-bg); border-radius: 6px; color: #000;
+            display: flex; flex-direction: column; justify-content: space-between; padding: 4px;
+            box-shadow: -1px 0 4px rgba(0,0,0,0.5);
+            flex-shrink: 0; margin-left: -35px; /* Tighter overlap */
+            transition: transform 0.2s, margin 0.2s;
             font-weight: bold;
+            user-select: none; -webkit-user-select: none;
         }
-
-        .card:hover {
-            z-index: 100 !important;
-            transform: translateY(-10px);
-            box-shadow: 0 0 10px rgba(255,255,255,0.5);
-        }
-
-        .card.selected {
-            transform: translateY(-25px);
-            border: 3px solid #f1c40f;
-            z-index: 50;
-        }
-
+        .card:first-child { margin-left: 0; }
+        .card:hover { transform: translateY(-15px) !important; z-index: 100 !important; margin-right: 30px; /* Make space on hover */ }
+        .card.selected { transform: translateY(-25px); border: 2px solid #f1c40f; z-index: 50; }
         .card.red { color: #c0392b; }
         .card.black { color: #2c3e50; }
         
-        .card-top { font-size: 16px; text-align: left; }
-        .card-center { font-size: 32px; text-align: center; margin-top: 10px;}
-        .card-bottom { font-size: 16px; text-align: right; transform: rotate(180deg); }
+        .card-top { font-size: 14px; text-align: left; }
+        .card-center { font-size: 28px; text-align: center; }
+        .card-bottom { font-size: 14px; text-align: right; transform: rotate(180deg); }
 
-        .enemy-hand {
-            display: flex;
-            justify-content: center;
-            margin-top: 10px;
+        .card-back { background: #2c3e50; border: 1px solid #fff; width: 40px; height: 60px; margin-left: -15px; }
+
+        /* 日志颜色 */
+        .log-entry { margin-bottom: 2px; }
+        .log-p { color: #a0cfff; }
+        .log-e { color: #ffadad; }
+        .log-sys { color: #f1c40f; }
+        .log-dmg { color: #e94560; font-weight: bold; }
+        .log-skill { color: #9b59b6; }
+
+        /* Start Screen */
+        #start-screen {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            z-index: 3000;
         }
-
-        .card-back {
-            background: repeating-linear-gradient(
-                45deg,
-                #2c3e50,
-                #2c3e50 10px,
-                #34495e 10px,
-                #34495e 20px
-            );
-            border: 2px solid #fff;
-            margin: 0 -20px;
-            width: 50px; /* Smaller visual for enemy hand */
-            height: 70px;
+        .game-logo {
+            font-size: 60px; font-weight: 900; color: #e94560;
+            text-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+            margin-bottom: 40px; text-transform: uppercase; letter-spacing: 5px;
+            animation: pulseLogo 2s infinite;
         }
-
-        /* Controls */
-        .controls {
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            padding: 10px;
+        .start-btn {
+            padding: 15px 40px; font-size: 24px; background: #e94560; border-radius: 50px;
+            box-shadow: 0 0 15px rgba(233, 69, 96, 0.4); transition: transform 0.2s;
         }
-
-        button {
-            padding: 10px 30px;
-            border: none;
-            border-radius: 5px;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.2s;
-            text-transform: uppercase;
-        }
-
-        button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            filter: grayscale(100%);
-        }
-
-        .btn-atk { background: var(--accent-atk); color: #fff; box-shadow: 0 4px 0 #922b3e; }
-        .btn-atk:active { transform: translateY(4px); box-shadow: none; }
-
-        .btn-def { background: var(--accent-def); color: #fff; box-shadow: 0 4px 0 #2980b9; }
-        .btn-def:active { transform: translateY(4px); box-shadow: none; }
-
-        .btn-turn { background: #f39c12; color: #fff; box-shadow: 0 4px 0 #d35400; }
-        .btn-turn:active { transform: translateY(4px); box-shadow: none; }
-
-        /* Dialogs */
-        #game-over-modal {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.85);
-            z-index: 1000;
-            justify-content: center;
-            align-items: center;
-            flex-direction: column;
-        }
+        .start-btn:hover { transform: scale(1.1); box-shadow: 0 0 30px rgba(233, 69, 96, 0.8); }
         
-        #game-over-text {
-            font-size: 48px;
-            margin-bottom: 20px;
-            font-weight: bold;
+        @keyframes pulseLogo {
+            0% { transform: scale(1); text-shadow: 0 0 20px rgba(233, 69, 96, 0.5); }
+            50% { transform: scale(1.05); text-shadow: 0 0 30px rgba(233, 69, 96, 0.8), 0 0 10px #fff; }
+            100% { transform: scale(1); text-shadow: 0 0 20px rgba(233, 69, 96, 0.5); }
         }
 
-        @keyframes shake {
-            0% { transform: translate(1px, 1px) rotate(0deg); }
-            10% { transform: translate(-1px, -2px) rotate(-1deg); }
-            20% { transform: translate(-3px, 0px) rotate(1deg); }
-            30% { transform: translate(3px, 2px) rotate(0deg); }
-            40% { transform: translate(1px, -1px) rotate(1deg); }
-            50% { transform: translate(-1px, 2px) rotate(-1deg); }
-            60% { transform: translate(-3px, 1px) rotate(0deg); }
-            70% { transform: translate(3px, 1px) rotate(-1deg); }
-            80% { transform: translate(-1px, -1px) rotate(1deg); }
-            90% { transform: translate(1px, 2px) rotate(0deg); }
-            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        /* 动画 */
+        @keyframes dealSlide { 
+            0% { transform: translateY(100%) scale(0.5); opacity: 0; } 
+            100% { transform: translateY(0) scale(1); opacity: 1; } 
         }
+        .anim-deal { animation: dealSlide 0.5s ease-out backwards; }
 
-        .anim-damage {
-            animation: shake 0.5s;
+        @keyframes shake { 0% { transform: translate(1px, 1px) rotate(0deg); } 20% { transform: translate(-3px, 0px) rotate(1deg); } 40% { transform: translate(1px, -1px) rotate(1deg); } 60% { transform: translate(-3px, 1px) rotate(0deg); } 80% { transform: translate(-1px, -1px) rotate(1deg); } 100% { transform: translate(1px, -2px) rotate(-1deg); } }
+        .anim-damage { animation: shake 0.5s; background: rgba(231, 76, 60, 0.2) !important; }
+        .anim-defend { animation: flashBlue 0.5s; background: rgba(52, 152, 219, 0.2) !important; }
+        .anim-heal { animation: flashGreen 0.5s; background: rgba(46, 204, 113, 0.2) !important; }
+        @keyframes flashBlue { 50% { background: rgba(52, 152, 219, 0.5); } }
+        @keyframes flashGreen { 50% { background: rgba(46, 204, 113, 0.5); } }
+
+        /* 模态框 */
+        .modal-overlay {
+            display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 2000;
+            justify-content: center; align-items: center; flex-direction: column;
         }
+        .modal-content {
+            background: #2c3e50; padding: 20px; border-radius: 8px; border: 1px solid #f1c40f;
+            max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto; text-align: center;
+        }
+        .hero-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 15px; }
+        .hero-card { background: #34495e; padding: 10px; border-radius: 5px; cursor: pointer; transition: 0.2s; }
+        .hero-card:hover { background: #455a64; transform: scale(1.05); border: 1px solid #f1c40f; }
+        
+        /* 帮助表格 */
+        table.help-table { width: 100%; border-collapse: collapse; margin-top: 10px; color: #ccc; font-size: 14px; }
+        table.help-table th, table.help-table td { border: 1px solid #555; padding: 5px; }
 
+        /* Tabs */
+        .tabs { display: flex; border-bottom: 2px solid #444; margin-bottom: 15px; }
+        .tab-btn { flex: 1; background: transparent; color: #888; border-radius: 0; padding: 10px; transition: 0.3s; border-bottom: 3px solid transparent; }
+        .tab-btn.active { color: #f1c40f; border-bottom: 3px solid #f1c40f; background: rgba(255,255,255,0.05); }
+        .tab-btn:hover { background: rgba(255,255,255,0.1); }
+        .tab-pane { display: none; text-align: left; max-height: 50vh; overflow-y: auto; }
+        .tab-pane.active { display: block; }
+        
+        .hero-help-item { border-bottom: 1px solid #444; padding: 10px 0; display: flex; gap: 10px; align-items: start; }
+        .hero-help-item:last-child { border: none; }
+        .hero-help-icon { font-size: 24px; min-width: 40px; text-align: center; }
+        .hero-help-content h4 { margin: 0 0 5px 0; color: #e94560; }
+        .hero-help-content p { margin: 0; font-size: 13px; color: #ccc; }
+
+        /* Mobile Adaptation */
+        @media (max-width: 600px) {
+            :root {
+                --card-width: 60px;
+                --card-height: 84px;
+            }
+            .avatar-section { margin-right: 5px; width: 60px; }
+            .avatar { width: 45px; height: 45px; font-size: 20px; }
+            .shield-slot { width: 40px; height: 56px; }
+            .resources { gap: 2px; }
+            .bar-label { width: 40px; font-size: 10px; }
+            .card-center { font-size: 20px; }
+            .card-top, .card-bottom { font-size: 10px; }
+            .btn-atk, .btn-def, .btn-skill, .btn-turn { padding: 6px 10px; font-size: 12px; }
+            
+            #player-hand { height: 100px; padding: 5px 0; }
+            #selection-preview { font-size: 12px; }
+            .controls { gap: 8px; }
+        }
     </style>
 </head>
 <body>
 
-    <!-- Enemy Area -->
-    <div id="enemy-area" class="stats-container">
-        <div class="avatar">🤖</div>
-        <div class="resources">
-            <div class="bar-group">
-                <span class="bar-label">HP: <span id="e-hp-txt">30</span></span>
-                <div class="bar-track"><div id="e-hp-bar" class="bar-fill hp-fill" style="width: 100%;"></div></div>
-            </div>
-            <div class="bar-group">
-                <span class="bar-label">MP: <span id="e-mp-txt">1/1</span></span>
-                <div class="bar-track"><div id="e-mp-bar" class="bar-fill mana-fill" style="width: 10%;"></div></div>
-            </div>
-            <div class="bar-group">
-                <span class="bar-label">护盾:</span>
-                <span id="e-armor-val" class="armor-badge">0 (强度:0)</span>
-            </div>
-        </div>
-        <div class="enemy-hand" id="enemy-hand-viz">
-            <!-- Cards (Backs) injected only for count visualization -->
+    <button class="btn-help" onclick="document.getElementById('help-modal').style.display='flex'">?</button>
+
+    <div id="start-screen" class="modal-overlay">
+        <div class="game-logo">54 杀</div>
+        <p style="color: #888; margin-bottom: 30px; letter-spacing: 2px;">策略卡牌对战</p>
+        <div style="display: flex; gap: 20px;">
+            <button class="start-btn" onclick="game.enterHeroSelection()">开始游戏</button>
+            <button class="start-btn" style="background: #4a90e2;" onclick="game.startTutorial()">新手教程</button>
         </div>
     </div>
 
-    <!-- Battle Log -->
-    <div id="battle-log">
-        <div class="log-entry log-sys">=== 游戏开始 ===</div>
-        <div class="log-entry log-sys">规则: 攻击牌最大点数 > 敌方护盾强度 = 击穿护盾 (护盾清零)</div>
+    <!-- TUTORIAL OVERLAY -->
+    <div id="tutorial-overlay" class="modal-overlay" style="display: none; background: rgba(0,0,0,0.85);">
+        <div class="modal-content" style="max-width: 500px; text-align: left;">
+            <h2 id="tut-title" style="color: #f1c40f; margin-top:0;"></h2>
+            <div id="tut-content" style="font-size: 16px; line-height: 1.6; color: #ddd; min-height: 100px;"></div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 20px; gap: 10px;">
+                <button class="btn-def" id="tut-skip" onclick="game.endTutorial()">跳过</button>
+                <button class="btn-turn" id="tut-next" onclick="game.nextTutorialStep()">下一步</button>
+            </div>
+        </div>
     </div>
 
-    <!-- Player Area -->
-    <div id="player-area">
-        <div class="stats-container" style="background: transparent; border: none;">
-            <div class="avatar">👤</div>
+    <div id="game-container">
+        
+        <!-- ENEMY AREA -->
+        <div class="area-panel" id="enemy-area">
+            <div class="avatar-section">
+                <div class="avatar-container" id="e-avatar-container" title="Enemy" onclick="game.showHeroDetail('enemy')">
+                    <div class="avatar">🤖</div>
+                    <div id="e-hero-name" class="hero-name">AI</div>
+                </div>
+                <div id="e-shield-card" class="shield-slot"></div>
+            </div>
+            
             <div class="resources">
                 <div class="bar-group">
-                    <span class="bar-label">HP: <span id="p-hp-txt">30</span></span>
-                    <div class="bar-track"><div id="p-hp-bar" class="bar-fill hp-fill" style="width: 100%;"></div></div>
+                    <span class="bar-label">HP: <span id="e-hp-txt">30</span></span>
+                    <div class="bar-track"><div id="e-hp-bar" class="bar-fill hp-fill" style="width: 100%;"></div></div>
                 </div>
                 <div class="bar-group">
-                    <span class="bar-label">MP: <span id="p-mp-txt">1/1</span></span>
-                    <div class="bar-track"><div id="p-mp-bar" class="bar-fill mana-fill" style="width: 10%;"></div></div>
+                    <span class="bar-label">MP: <span id="e-mp-txt">1/1</span></span>
+                    <div class="bar-track"><div id="e-mp-bar" class="bar-fill mana-fill" style="width: 10%;"></div></div>
                 </div>
-                <div class="bar-group">
-                    <span class="bar-label">护盾:</span>
-                    <span id="p-armor-val" class="armor-badge">0 (强度:0)</span>
-                </div>
+                <div>Shield: <span id="e-armor-val" class="armor-badge">0</span></div>
             </div>
         </div>
 
-        <div class="controls">
-            <button id="btn-atk" class="btn-atk" onclick="game.playerAction('attack')">⚔️ 进攻 (Attack)</button>
-            <button id="btn-def" class="btn-def" onclick="game.playerAction('defend')">🛡️ 防守 (Defend)</button>
-            <button id="btn-turn" class="btn-turn" onclick="game.endTurn()">⏳ 结束回合</button>
+        <!-- FIELD AREA -->
+        <div id="field-area">
+            <div id="enemy-hand-viz"></div>
+            <div id="table-area">
+                <!-- Played cards animate here -->
+            </div>
+            <div id="battle-log">
+                <div class="log-entry log-sys">=== Ready ===</div>
+            </div>
         </div>
 
-        <div id="player-hand" class="hand-container">
-            <!-- JS will render cards here -->
+        <!-- PLAYER AREA -->
+        <div id="player-area">
+            <div id="selection-preview">请选择卡牌</div>
+            
+            <div id="player-dashboard">
+                <!-- Left: Info -->
+                <div class="dash-section dash-left">
+                     <div class="avatar-container" id="p-avatar-container" title="Player" onclick="game.showHeroDetail('player')">
+                        <div class="avatar">👤</div>
+                        <div id="p-hero-name" class="hero-name" style="display:none;">Player</div>
+                    </div>
+                    <div class="dash-resources">
+                        <div class="bar-group">
+                            <span class="bar-label">HP</span>
+                            <div class="bar-track"><div id="p-hp-bar" class="bar-fill hp-fill" style="width: 100%;"></div></div>
+                            <span id="p-hp-txt" style="font-size:10px; margin-left:5px;">30</span>
+                        </div>
+                        <div class="bar-group">
+                            <span class="bar-label">MP</span>
+                            <div class="bar-track"><div id="p-mp-bar" class="bar-fill mana-fill" style="width: 10%;"></div></div>
+                            <span id="p-mp-txt" style="font-size:10px; margin-left:5px;">1/1</span>
+                        </div>
+                        <div style="font-size:11px;">
+                            Shield: <span id="p-armor-val" class="armor-badge">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center: Actions -->
+                <div class="dash-section dash-center">
+                    <button class="btn-atk" onclick="game.playerAction('attack')">⚔️ 进攻</button>
+                    
+                    <div class="btn-skill-group">
+                        <button id="btn-skill" class="btn-skill" onclick="game.useSkill()">技能</button>
+                        <div id="p-shield-card" class="shield-slot" style="margin-top: 5px;"></div>
+                    </div>
+                    
+                    <button class="btn-def" onclick="game.playerAction('defend')">🛡️ 防守</button>
+                </div>
+
+                <!-- Right: End Turn -->
+                <div class="dash-section dash-right">
+                    <button class="btn-turn" onclick="game.endTurn()">结束回合</button>
+                </div>
+            </div>
+
+            <div id="player-hand"></div>
+        </div>
+
+    </div>
+
+    <!-- MODALS -->
+    <div id="hero-select-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>选择英雄</h2>
+            <div class="hero-grid" id="hero-list"></div>
         </div>
     </div>
 
-    <div id="game-over-modal">
-        <div id="game-over-text">VICTORY</div>
+    <div id="game-over-modal" class="modal-overlay" style="display: none;">
+        <h1 id="game-over-text">GAME OVER</h1>
         <button class="btn-turn" onclick="location.reload()">再来一局</button>
     </div>
 
+    <div id="help-modal" class="modal-overlay" style="display: none; align-items: center; justify-content: center; padding-top: 0;">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('rules')">⚔️ 战斗规则</button>
+                <button class="tab-btn" onclick="switchTab('heroes')">🦸 英雄图鉴</button>
+            </div>
+
+            <div id="tab-rules" class="tab-pane active">
+                <h3>基础规则</h3>
+                <p style="font-size:13px; color:#ddd; margin-bottom:15px;">
+                    1. <b>回合制</b>：每回合恢复1点法力(上限10)，抽1张牌。<br>
+                    2. <b>出牌</b>：攻击需消耗已选手牌数量的法力。防御需消耗与手牌数等量法力。<br>
+                    3. <b>击穿</b>：当护盾被打破，溢出的伤害将扣除生命值。如果有【击穿】效果，可能会造成额外伤害。<br>
+                    4. <b>获胜</b>：将敌方HP降为0即获胜，反之失败。
+                </p>
+                <table class="help-table">
+                    <tr><th>牌型</th><th>消耗</th><th>伤害</th><th>说明</th></tr>
+                    <tr><td>单张</td><td>1 法力</td><td>2</td><td></td></tr>
+                    <tr><td>对子</td><td>2 法力</td><td>5</td><td>2张同点数</td></tr>
+                    <tr><td>三张</td><td>3 法力</td><td>8</td><td>3张同点数</td></tr>
+                    <tr><td>三带一</td><td>4 法力</td><td>10</td><td>3张+1张</td></tr>
+                    <tr><td>顺子</td><td>5 法力</td><td>12</td><td>5张连续(无2/王)</td></tr>
+                    <tr><td>三带二</td><td>5 法力</td><td>14</td><td>3张+1对</td></tr>
+                    <tr><td>炸弹</td><td>2-4 法力</td><td>25</td><td>4张同点数 或 双王</td></tr>
+                </table>
+            </div>
+
+            <div id="tab-heroes" class="tab-pane">
+                <!-- Javascript will populate this -->
+            </div>
+
+            <button class="btn-turn" style="margin-top:20px; width:100%;" onclick="document.getElementById('help-modal').style.display='none'">关闭</button>
+        </div>
+    </div>
+
+    <!-- SIMPLE INFO MODAL -->
+    <div id="info-modal" class="modal-overlay" style="display: none; z-index: 2500;" onclick="this.style.display='none'">
+        <div class="modal-content" style="max-width:350px;" onclick="event.stopPropagation()">
+            <div style="font-size: 50px; margin-bottom: 10px;" id="info-icon">👤</div>
+            <h2 id="info-title" style="color:#e94560; margin-bottom: 5px;">Title</h2>
+            <div id="info-desc" style="color:#eee; line-height: 1.6;">Desc</div>
+            <button class="btn-turn" style="margin-top:20px; width:100%;" onclick="document.getElementById('info-modal').style.display='none'">关闭</button>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
     <script>
-        // --- CONSTANTS & CONFIG ---
-        const SUITS = ['♠', '♥', '♣', '♦'];
-        const RANKS = {
-            3:3, 4:4, 5:5, 6:6, 7:7, 8:8, 9:9, 10:10, 
-            J:11, Q:12, K:13, A:14, 2:15, 
-            '小王':16, '大王':17
-        };
-        const RANK_LABELS = {
-            11:'J', 12:'Q', 13:'K', 14:'A', 15:'2', 16:'BJ', 17:'RJ'
-        };
-
-        const PATTERNS = {
-            SINGLE: { name: '单张', dmg: 2, min: 1, cost: 1 },
-            PAIR: { name: '对子', dmg: 5, min: 2, cost: 2 },
-            TRIO_ONE: { name: '三带一', dmg: 8, min: 4, cost: 4 },
-            STRAIGHT: { name: '顺子', dmg: 12, min: 5, cost: 5 },
-            BOMB: { name: '炸弹', dmg: 20, min: 4, cost: 4 } 
-        };
-
-        // --- CLASSES ---
-
-        class Card {
-            constructor(rankVal, suit) {
-                this.value = rankVal;
-                this.suit = suit;
-                this.id = Math.random().toString(36).substr(2, 9);
-            }
-
-            get label() {
-                if (this.value >= 16) return this.value === 16 ? '小王' : '大王';
-                return RANK_LABELS[this.value] || this.value;
-            }
-
-            get isRed() {
-                return this.suit === '♥' || this.suit === '♦' || this.value === 17;
-            }
-
-            toString() {
-                if (this.value >= 16) return this.label;
-                return `${this.suit}${this.label}`;
-            }
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            
+            event.target.classList.add('active'); // Assumes button triggered
+            document.getElementById('tab-' + tabId).classList.add('active');
         }
-
-        class Deck {
-            constructor() {
-                this.cards = [];
-                this.init();
-            }
-
-            init() {
-                // 3 to 2
-                for (let val = 3; val <= 15; val++) {
-                    for (let suit of SUITS) {
-                        this.cards.push(new Card(val, suit));
-                    }
-                }
-                // Jokers
-                this.cards.push(new Card(16, 'BJ'));
-                this.cards.push(new Card(17, 'RJ'));
-                this.shuffle();
-            }
-
-            shuffle() {
-                for (let i = this.cards.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
-                }
-            }
-
-            draw(count) {
-                return this.cards.splice(0, count);
-            }
-        }
-
-        class PatternMatcher {
-            static getHandType(cards) {
-                // cards is array of Card objects
-                if (!cards.length) return null;
-                
-                // Sort by value desc
-                const sorted = [...cards].sort((a, b) => b.value - a.value);
-                const len = sorted.length;
-                const values = sorted.map(c => c.value);
-                const counts = {};
-                values.forEach(v => counts[v] = (counts[v] || 0) + 1);
-                const uniqueVals = Object.keys(counts).map(Number).sort((a,b)=>b-a);
-
-                const maxVal = sorted[0].value; 
-                // Note: For patterns like Trio+1, maxVal is the Trio value, not necessarily the kicker.
-                // But simplified for this game: Defense uses simple Max Card. Attack Break uses Max Card in pattern.
-
-                // Single
-                if (len === 1) return { type: 'SINGLE', max: sorted[0].value };
-
-                // Pair
-                if (len === 2 && values[0] === values[1]) return { type: 'PAIR', max: sorted[0].value };
-
-                // Bomb (4 of a kind, or Double Joker)
-                if (len === 2 && values[0] >= 16 && values[1] >= 16) return { type: 'BOMB', max: 17 }; // Rocket
-                if (len === 4 && uniqueVals.length === 1) return { type: 'BOMB', max: sorted[0].value };
-
-                // Trio + 1
-                if (len === 4) {
-                    // 333+X or X+333
-                    const trioVal = uniqueVals.find(v => counts[v] === 3);
-                    if (trioVal) return { type: 'TRIO_ONE', max: trioVal };
-                }
-
-                // Straight (5+)
-                if (len >= 5) {
-                    // No 2 or Jokers in straight usually (Rule variant). Let's enforce max 14 (Ace).
-                    if (sorted[0].value > 14) return null; // Contains 2 or Joker
-                    if (uniqueVals.length !== len) return null; // Duplicates not allowed
-                    // Check consecutive
-                    let isStraight = true;
-                    for (let i = 0; i < len - 1; i++) {
-                        if (sorted[i].value - sorted[i+1].value !== 1) isStraight = false;
-                    }
-                    if (isStraight) return { type: 'STRAIGHT', max: sorted[0].value };
-                }
-
-                return null;
-            }
-        }
-
-        class Actor {
-            constructor(name, isPlayer) {
-                this.name = name;
-                this.isPlayer = isPlayer;
-                this.hp = 30;
-                this.maxHp = 30;
-                this.mana = 1;
-                this.maxMana = 1;
-                this.armor = { val: 0, level: 0 };
-                this.hand = [];
-            }
-
-            takeDamage(amount, sourceDetails) {
-                let actualHpDmg = 0;
-                let broken = false;
-                let text = "";
-
-                // Break Logic
-                if (this.armor.val > 0) {
-                    // Check break condition: Attack Max Rank > Armor Level
-                    const attackLvl = sourceDetails.attackLevel || 0;
-                    if (attackLvl > this.armor.level) {
-                        text = `[击穿!] 护盾失效! `;
-                        this.armor.val = 0;
-                        this.armor.level = 0;
-                        actualHpDmg = amount;
-                        broken = true;
-                    } else {
-                        // Normal absorb
-                        if (this.armor.val >= amount) {
-                            this.armor.val -= amount;
-                            text = `护盾吸收 ${amount} 伤害`;
-                            actualHpDmg = 0;
-                        } else {
-                            actualHpDmg = amount - this.armor.val;
-                            text = `护盾吸收 ${this.armor.val} 伤害, 溢出 ${actualHpDmg}`;
-                            this.armor.val = 0;
-                            this.armor.level = 0;
-                        }
-                    }
-                } else {
-                    actualHpDmg = amount;
-                }
-
-                this.hp -= actualHpDmg;
-                if (this.hp < 0) this.hp = 0;
-                return { hpDmg: actualHpDmg, broken, text };
-            }
-
-            gainArmor(amount, level) {
-                this.armor.val += amount;
-                // Level updates only if new level is higher? Or replaces? 
-                // Let's say replaces to keep it dynamic, or max. 
-                // Standard RPG logic: Refilling checks max.
-                // Simplified: Current Armor takes the Level of the LATEST defense card used if it adds to it?
-                // Let's go with: Max(CurrentLevel, NewLevel)
-                this.armor.level = Math.max(this.armor.level, level);
-            }
-        }
-
-        class Game {
-            constructor() {
-                this.deck = new Deck();
-                this.player = new Actor("Player", true);
-                this.enemy = new Actor("AI", false);
-                this.logEl = document.getElementById('battle-log');
-                this.selectedCardIds = new Set();
-                
-                this.init();
-            }
-
-            init() {
-                // Initial Draw
-                this.player.hand = this.deck.draw(17); // Typical Dou Dizhu hand size
-                this.enemy.hand = this.deck.draw(17);
-                this.updateUI();
-                this.log("游戏开始! 初始抽牌 17 张.", "log-sys");
-            }
-
-            log(msg, type = 'log-p') {
-                const div = document.createElement('div');
-                div.className = `log-entry ${type}`;
-                div.innerText = msg;
-                this.logEl.appendChild(div);
-                this.logEl.scrollTop = this.logEl.scrollHeight;
-            }
-
-            // UI Rendering
-            updateUI() {
-                // Player Stats
-                document.getElementById('p-hp-txt').innerText = this.player.hp;
-                document.getElementById('p-hp-bar').style.width = (this.player.hp / 30 * 100) + '%';
-                document.getElementById('p-mp-txt').innerText = `${this.player.mana}/${this.player.maxMana}`;
-                document.getElementById('p-mp-bar').style.width = (this.player.mana / 10 * 100) + '%';
-                
-                const pArmorEl = document.getElementById('p-armor-val');
-                pArmorEl.innerText = `${this.player.armor.val} (强度:${this.player.armor.level})`;
-                if(this.player.armor.val === 0) pArmorEl.classList.remove('armor-broken');
-
-                // Enemy Stats
-                document.getElementById('e-hp-txt').innerText = this.enemy.hp;
-                document.getElementById('e-hp-bar').style.width = (this.enemy.hp / 30 * 100) + '%';
-                document.getElementById('e-mp-txt').innerText = `${this.enemy.mana}/${this.enemy.maxMana}`;
-                document.getElementById('e-mp-bar').style.width = (this.enemy.mana / 10 * 100) + '%';
-
-                const eArmorEl = document.getElementById('e-armor-val');
-                eArmorEl.innerText = `${this.enemy.armor.val} (强度:${this.enemy.armor.level})`;
-                
-                // Visual Hand (Player)
-                const handContainer = document.getElementById('player-hand');
-                handContainer.innerHTML = '';
-                // Sort hand for display
-                this.player.hand.sort((a,b) => b.value - a.value);
-                
-                this.player.hand.forEach(c => {
-                    const el = document.createElement('div');
-                    el.className = `card ${c.isRed ? 'red' : 'black'} ${this.selectedCardIds.has(c.id) ? 'selected' : ''}`;
-                    el.onclick = () => this.toggleCard(c.id);
-                    el.innerHTML = `
-                        <div class="card-top">${c.label}</div>
-                        <div class="card-center">${c.suit}</div>
-                        <div class="card-bottom">${c.label}</div>
-                    `;
-                    handContainer.appendChild(el);
-                });
-
-                // Visual Hand (Enemy - Backs only)
-                const eHandDiv = document.getElementById('enemy-hand-viz');
-                eHandDiv.innerHTML = '';
-                for(let i=0; i<Math.min(this.enemy.hand.length, 10); i++) {
-                     const back = document.createElement('div');
-                     back.className = 'card card-back';
-                     eHandDiv.appendChild(back);
-                }
-                if(this.enemy.hand.length > 10) {
-                     const count = document.createElement('div');
-                     count.style.alignSelf='center';
-                     count.style.fontWeight='bold';
-                     count.innerText = `+${this.enemy.hand.length - 10}`;
-                     eHandDiv.appendChild(count);
-                }
-
-                // Check Win/Loss
-                if (this.player.hp <= 0) this.gameOver(false);
-                else if (this.enemy.hp <= 0) this.gameOver(true);
-            }
-
-            toggleCard(id) {
-                if (this.selectedCardIds.has(id)) this.selectedCardIds.delete(id);
-                else this.selectedCardIds.add(id);
-                this.updateUI();
-            }
-
-            getSelectedCards() {
-                return this.player.hand.filter(c => this.selectedCardIds.has(c.id));
-            }
-
-            playerAction(mode) {
-                const selected = this.getSelectedCards();
-                if (selected.length === 0) {
-                    this.log("请先选择卡牌!", "log-sys");
-                    return;
-                }
-
-                // Mana Check: Cost = Number of cards
-                const cost = selected.length;
-                if (this.player.mana < cost) {
-                    this.log(`法力不足! 需要 ${cost} 点法力.`, "log-sys");
-                    return;
-                }
-
-                if (mode === 'defend') {
-                    // Defend Logic: Simple Max Value
-                    const maxCard = selected.reduce((prev, curr) => prev.value > curr.value ? prev : curr);
-                    const armorGain = maxCard.value;
-                    const armorLvl = maxCard.value;
-                    
-                    this.player.mana -= cost;
-                    this.removeCardsFromHand(this.player, selected);
-                    
-                    this.player.gainArmor(armorGain, armorLvl);
-                    this.log(`你的回合: 消耗 ${cost} 法力, 获得 ${armorGain} 护盾 (强度 ${armorLvl})`);
-                    
-                    // FX
-                    document.getElementById('player-area').classList.add('anim-damage');
-                    setTimeout(() => document.getElementById('player-area').classList.remove('anim-damage'), 500);
-
-                } else if (mode === 'attack') {
-                    // Attack Logic: Check pattern
-                    const pattern = PatternMatcher.getHandType(selected);
-                    if (!pattern) {
-                        this.log("牌型不合法! 请检查 (单/对/三带一/顺子/炸弹)", "log-sys");
-                        return;
-                    }
-
-                    const dmgBase = PATTERNS[pattern.type].dmg;
-                    const result = this.enemy.takeDamage(dmgBase, { attackLevel: pattern.max });
-                    
-                    this.player.mana -= cost;
-                    this.removeCardsFromHand(this.player, selected);
-
-                    let msg = `你的回合: 打出 [${PATTERNS[pattern.type].name}], `;
-                    if (result.broken) msg += "💥击穿护盾! ";
-                    msg += `造成 ${result.hpDmg} 真实伤害.`;
-                    this.log(msg, "log-dmg");
-
-                    // FX
-                    document.getElementById('enemy-area').classList.add('anim-damage');
-                    setTimeout(() => document.getElementById('enemy-area').classList.remove('anim-damage'), 500);
-                }
-
-                this.selectedCardIds.clear();
-                this.updateUI();
-            }
-
-            removeCardsFromHand(actor, cardsToRemove) {
-                const ids = new Set(cardsToRemove.map(c => c.id));
-                actor.hand = actor.hand.filter(c => !ids.has(c.id));
-            }
-
-            endTurn() {
-                this.log("--- 敌方回合 ---", "log-sys");
-                this.aiTurn();
-                
-                // Prepare Player Next Turn
-                if (this.player.maxMana < 10) this.player.maxMana++;
-                this.player.mana = this.player.maxMana;
-                
-                // Draw 1 card each turn
-                if(this.deck.cards.length > 0) {
-                     this.player.hand.push(this.deck.draw(1)[0]);
-                }
-
-                this.log(`--- 你的回合 (法力 ${this.player.mana}/10) ---`, "log-sys");
-                this.updateUI();
-            }
-
-            aiTurn() {
-                // AI Logic
-                // 1. Resource Regen
-                if (this.enemy.maxMana < 10) this.enemy.maxMana++;
-                this.enemy.mana = this.enemy.maxMana;
-                if (this.deck.cards.length > 0) this.enemy.hand.push(this.deck.draw(1)[0]);
-
-                // AI Action Loop (Can do multiple actions)
-                let attempts = 0;
-                while (this.enemy.mana > 0 && attempts < 10 && this.enemy.hand.length > 0) {
-                    attempts++;
-                    const action = this.decideAIAction();
-                    if (!action) break; // Pass
-                    
-                    if (action.type === 'defend') {
-                        // Play single highest card for armor if low HP
-                        this.enemy.gainArmor(action.card.value, action.card.value);
-                        this.enemy.mana -= 1;
-                        this.removeCardsFromHand(this.enemy, [action.card]);
-                        this.log(`敌方: 消耗 1 法力, 获得 ${action.card.value} 护盾.`);
-                    } else if (action.type === 'attack') {
-                        // Execute Attack
-                        const result = this.player.takeDamage(action.patternInfo.dmg, { attackLevel: action.patternMax });
-                        this.enemy.mana -= action.cost;
-                        this.removeCardsFromHand(this.enemy, action.cards);
-                        
-                        let msg = `敌方: 打出 [${action.patternName}], `;
-                        if (result.broken) msg += "💥击穿你的护盾! ";
-                        msg += `造成 ${result.hpDmg} 伤害.`;
-                        this.log(msg, "log-e");
-                        
-                        document.getElementById('player-area').classList.add('anim-damage');
-                        setTimeout(() => document.getElementById('player-area').classList.remove('anim-damage'), 500);
-                    }
-                    this.updateUI();
-                    if (this.player.hp <= 0) return;
-                }
-            }
-
-            decideAIAction() {
-                // Sort hand
-                this.enemy.hand.sort((a,b) => b.value - a.value);
-                
-                // Strategy:
-                // 1. If HP low (<10) and no Armor, try to Defend with heavy card.
-                // 2. If can Break Player Shield, attack.
-                // 3. Random Attack if possible.
-                
-                const canAfford = (n) => this.enemy.mana >= n;
-
-                // Priority 1: Defense
-                if (this.enemy.hp < 15 && this.enemy.armor.val < 10 && canAfford(1)) {
-                    // Use highest card
-                    return { type: 'defend', card: this.enemy.hand[0] };
-                }
-
-                // Priority 2: Break Attack
-                // Try to find a single high card > player shield level
-                if (this.player.armor.val > 0 && canAfford(1)) {
-                    const breaker = this.enemy.hand.find(c => c.value > this.player.armor.level);
-                    if (breaker) {
-                         return { 
-                             type: 'attack', 
-                             cards: [breaker], 
-                             cost: 1, 
-                             patternName: '单张', 
-                             patternInfo: PATTERNS.SINGLE,
-                             patternMax: breaker.value 
-                        };
-                    }
-                }
-
-                // Priority 3: Play valid patterns (Greedy: Best dmg per mana)
-                // Check Bomb
-                if (canAfford(4)) {
-                     // Check 4 of kind
-                     // mental check simplified
-                }
-                
-                // Simple AI: Just play Single High Card Attack if nothing else
-                if (canAfford(1)) {
-                    return { 
-                         type: 'attack', 
-                         cards: [this.enemy.hand[0]], 
-                         cost: 1, 
-                         patternName: '单张', /* Simplified for standard AI behaviour */
-                         patternInfo: PATTERNS.SINGLE,
-                         patternMax: this.enemy.hand[0].value 
-                    };
-                }
-
-                return null;
-            }
-
-            gameOver(win) {
-                const modal = document.getElementById('game-over-modal');
-                const txt = document.getElementById('game-over-text');
-                modal.style.display = 'flex';
-                if (win) {
-                    txt.innerText = "🏆 胜利! (VICTORY)";
-                    txt.style.color = "#f1c40f";
-                } else {
-                    txt.innerText = "💀 失败 (DEFEAT)";
-                    txt.style.color = "#e74c3c";
-                }
-            }
-        }
-
-        // Start
-        const game = new Game();
-
     </script>
 </body>
 </html>
