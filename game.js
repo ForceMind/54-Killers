@@ -1,246 +1,4 @@
-
-// --- 1. 配置常量 ---
-const SUITS = ['♠', '♥', '♣', '♦'];
-const RANKS = {
-    3:3, 4:4, 5:5, 6:6, 7:7, 8:8, 9:9, 10:10, 
-    J:11, Q:12, K:13, A:14, 2:15, 
-    '小王':16, '大王':17
-};
-const RANK_LABELS = {
-    11:'J', 12:'Q', 13:'K', 14:'A', 15:'2', 16:'BJ', 17:'RJ'
-};
-
-const PATTERNS = {
-    SINGLE:     { name: '单张',   dmg: 2,  cost: 1, min: 1 },
-    PAIR:       { name: '对子',   dmg: 5,  cost: 2, min: 2 },
-    TRIO:       { name: '三张',   dmg: 8,  cost: 3, min: 3 }, // New
-    TRIO_ONE:   { name: '三带一', dmg: 10, cost: 4, min: 4 }, // Buffed
-    FULL_HOUSE: { name: '三带二', dmg: 14, cost: 5, min: 5 }, // New
-    STRAIGHT:   { name: '顺子',   dmg: 12, cost: 5, min: 5 },
-    BOMB:       { name: '炸弹',   dmg: 25, cost: 4, min: 2 }  // Buffed
-};
-
-const HEROES = [
-    { id: 'berserker', name: '狂战士', desc: '对自己造成3点伤害，抽2张牌。', cost: 0, passive: false },
-    { id: 'paladin',   name: '圣骑士', desc: '恢复5点生命值。', cost: 3, passive: false },
-    { id: 'assassin',  name: '刺客',   desc: '本回合下一次攻击判定击穿时，强度视为+5。', cost: 2, passive: false },
-    { id: 'archmage',  name: '大法师', desc: '立即获得2点法力 (每回合限1次)。', cost: 0, passive: false },
-    { id: 'iron_guard',name: '铁甲卫', desc: '增加5点当前护盾值 (不改变强度)。', cost: 2, passive: false },
-    { id: 'gambler',   name: '赌徒',   desc: '弃掉所有手牌，然后抽4张牌。', cost: 4, passive: false },
-    { id: 'alchemist', name: '炼金术士',desc: '随机弃一张手牌，获得一张「2」。', cost: 3, passive: false },
-    { id: 'weapon_master', name: '武器大师', desc: '【被动】「对子」造成的伤害提升至8点。', cost: 0, passive: true }
-];
-
-// --- 2. 核心类 ---
-
-class Card {
-    constructor(rankVal, suit) {
-        this.value = rankVal;
-        this.suit = suit;
-        this.id = Math.random().toString(36).substr(2, 9);
-    }
-
-    get label() {
-        if (this.value >= 16) return this.value === 16 ? '小王' : '大王';
-        return RANK_LABELS[this.value] || this.value;
-    }
-
-    get isRed() {
-        return this.suit === '♥' || this.suit === '♦' || this.value === 17;
-    }
-}
-
-class Deck {
-    constructor(game) {
-        this.game = game;
-        this.cards = [];
-        this.init();
-    }
-
-    init() {
-        for (let val = 3; val <= 15; val++) {
-            for (let suit of SUITS) {
-                this.cards.push(new Card(val, suit));
-            }
-        }
-        this.cards.push(new Card(16, 'BJ')); // Ensure 'BJ' matches RANK_LABELS key if needed, or Card logic
-        this.cards.push(new Card(17, 'RJ'));
-        this.shuffle();
-    }
-
-    shuffle() {
-        if (!this.cards.length) return;
-        for (let i = this.cards.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
-        }
-    }
-
-    draw(count) {
-        const drawn = [];
-        for (let i = 0; i < count; i++) {
-            if (this.cards.length === 0) {
-                // Should check if discardPile has cards before trying
-                if (this.game.discardPile.length > 0) {
-                    this.reshuffleDiscard();
-                } else {
-                    this.game.log("【系统】无牌可抽!", "log-sys");
-                    break;
-                }
-            }
-            if (this.cards.length > 0) {
-                drawn.push(this.cards.shift());
-            }
-        }
-        return drawn;
-    }
-
-    reshuffleDiscard() {
-        if (this.game.discardPile.length === 0) return;
-        this.game.log("【系统】牌库抽干，洗入弃牌堆...", "log-sys");
-        this.cards = [...this.game.discardPile];
-        this.game.discardPile = [];
-        this.shuffle();
-    }
-}
-
-class PatternMatcher {
-    static getHandType(cards) {
-        if (!cards.length) return null;
-        const sorted = [...cards].sort((a, b) => b.value - a.value);
-        const len = sorted.length;
-        const values = sorted.map(c => c.value);
-        const counts = {};
-        values.forEach(v => counts[v] = (counts[v] || 0) + 1);
-        const uniqueVals = Object.keys(counts).map(Number).sort((a,b)=>b-a);
-        
-        // Single
-        if (len === 1) return { type: 'SINGLE', max: sorted[0].value };
-        
-        // Pair / Bomb (2 Jokers)
-        if (len === 2) {
-            if (values[0] >= 16 && values[1] >= 16) return { type: 'BOMB', max: 17 };
-            if (values[0] === values[1]) return { type: 'PAIR', max: sorted[0].value };
-        }
-        
-        // Trio
-        if (len === 3) {
-            if (uniqueVals.length === 1) return { type: 'TRIO', max: sorted[0].value };
-        }
-
-        // Bomb (4)
-        if (len === 4 && uniqueVals.length === 1) return { type: 'BOMB', max: sorted[0].value };
-
-        // Trio + 1
-        if (len === 4) {
-            const trioVal = uniqueVals.find(v => counts[v] === 3);
-            if (trioVal) return { type: 'TRIO_ONE', max: trioVal };
-        }
-
-        // Full House (3 + 2)
-        if (len === 5) {
-            const trioVal = uniqueVals.find(v => counts[v] === 3);
-            const pairVal = uniqueVals.find(v => counts[v] === 2);
-            if (trioVal && pairVal) return { type: 'FULL_HOUSE', max: trioVal };
-        }
-
-        // Straight (5+)
-        if (len >= 5) {
-            if (sorted[0].value > 14) return null; // No 2 or Jokers in straight
-            if (uniqueVals.length !== len) return null;
-            let isStraight = true;
-            for (let i = 0; i < len - 1; i++) {
-                if (sorted[i].value - sorted[i+1].value !== 1) {
-                    isStraight = false; 
-                    break;
-                }
-            }
-            if (isStraight) return { type: 'STRAIGHT', max: sorted[0].value };
-        }
-        return null;
-    }
-}
-
-class Actor {
-    constructor(name, isPlayer) {
-        this.name = name;
-        this.isPlayer = isPlayer;
-        this.hp = 30;
-        this.maxHp = 30;
-        this.mana = 1;
-        this.maxMana = 1;
-        this.armor = { val: 0, level: 0, card: null };
-        this.hand = [];
-        this.hero = null;
-        this.breakBonus = 0;
-        this.skillUsedThisTurn = 0;
-    }
-
-    takeDamage(amount, sourceDetails) {
-        let actualHpDmg = 0;
-        let broken = false;
-        let text = "";
-
-        if (this.armor.val > 0) {
-            const attackLvl = sourceDetails.attackLevel || 0;
-            const bonus = sourceDetails.breakBonus || 0; 
-            
-            if ((attackLvl + bonus) > this.armor.level) {
-                text = `[击穿!] 护盾失效! `;
-                this.breakArmor();
-                actualHpDmg = amount;
-                broken = true;
-            } else {
-                if (this.armor.val >= amount) {
-                    this.armor.val -= amount;
-                    this.checkArmorDepletion();
-                    text = `护盾吸收 ${amount} 伤害`;
-                    actualHpDmg = 0;
-                } else {
-                    actualHpDmg = amount - this.armor.val;
-                    text = `护盾吸收 ${this.armor.val} 伤害, 溢出 ${actualHpDmg}`;
-                    this.breakArmor();
-                }
-            }
-        } else {
-            actualHpDmg = amount;
-        }
-
-        this.hp -= actualHpDmg;
-        if (this.hp < 0) this.hp = 0;
-        return { hpDmg: actualHpDmg, broken, text };
-    }
-
-    heal(amount) {
-        this.hp += amount;
-        if(this.hp > this.maxHp) this.hp = this.maxHp;
-    }
-
-    gainArmor(amount, level, card) {
-        this.armor.val += amount;
-        if (level >= this.armor.level || this.armor.card === null) {
-            if (card) this.armor.card = card;
-        }
-        this.armor.level = Math.max(this.armor.level, level);
-    }
-
-    breakArmor() {
-        this.armor.val = 0;
-        this.armor.level = 0;
-        this.armor.card = null;
-    }
-
-    checkArmorDepletion() {
-        if (this.armor.val <= 0) {
-            this.breakArmor();
-        }
-    }
-
-    resetTurnFlags() {
-        this.breakBonus = 0;
-        this.skillUsedThisTurn = 0;
-    }
-}
+// --- 3. 游戏主逻辑 ---
 
 class Game {
     constructor() {
@@ -304,6 +62,7 @@ class Game {
     
     enterHeroSelection() {
         document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('tutorial-overlay').style.display = 'none'; // Ensure tutorial is closed
         document.getElementById('hero-select-modal').style.display = 'flex';
         this.renderHeroSelection();
     }
@@ -312,6 +71,7 @@ class Game {
     startTutorial() {
         // Start game with fixed setup for tutorial
         document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('hero-select-modal').style.display = 'none'; // Ensure hero select is closed
         
         // Use a simple hero for tutorial
         this.deck = new Deck(this);
@@ -336,6 +96,8 @@ class Game {
         const skipBtn = document.getElementById('tut-skip');
 
         overlay.style.display = 'flex';
+        // Make sure it's on top of any remnants, though z-index handles it
+        // Check if hero selection is still there? We hid it in startTutorial.
         
         const steps = [
             { t: "欢迎来到 54杀", c: "这就为您讲解基本规则。<br><br>首先看左侧的 <b>HP (生命值)</b> 和 <b>MP (法力值)</b>。<br>每回合开始时，你会恢复1点法力并抽1张牌。" },
@@ -577,15 +339,10 @@ class Game {
                 }
             };
 
-            // Touch Events (Basic Swipe Support)
-            // This is a bit trickier because touchmove target is always the element you started on.
-            // We need to calculate which element is under the finger.
+            // Touch Events
             el.ontouchstart = (e) => {
                startDrag(e);
             };
-
-            // onclick is handled by mousedown logic mostly, but keep for fallback if needed? 
-            // Actually removing onclick avoids double toggling if logic is perfect.
             
             handContainer.appendChild(el);
         });
@@ -1075,9 +832,7 @@ class Game {
             }
         });
 
-        // Detect Straights (Simplified: just look for one longest chain)
-        // ... (Skipping complex straight detection for brevity/perf, but AI should do it)
-        // Let's add simple straight detection:
+        // Detect Straights
         const sortedUnique = [...new Set(h.map(c=>c.value))].sort((a,b)=>a-b).filter(v=>v<=14);
         let currentSeq = [];
         for(let v of sortedUnique) {
